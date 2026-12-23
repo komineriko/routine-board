@@ -97,6 +97,7 @@ const SESSIONS = [
     { id:"news_chart", name:"ニュースとチャートメンタルズ", time:"20分", core:true },
     { id:"pan_report", name:"PANモーニングレポート", time:"10分", core:true },
     { id:"asakatsu_quiz", name:"朝活クイズ", time:"10分", core:true },
+    { id:"bunzemi_am", name:"分ゼミ朝のつぶやき", time:"", core:true },
     { id:"yamaba_op", name:"yamaba ver14インジケーターでスプレッドOP選んで発注", time:"", core:true },
     { id:"vol_check", name:"日経VI、VIX、PC ratio、日経PC ratio、債券を確認", time:"", core:true },
     { id:"rule_1000", name:"⚠️ 日経が一日1000円以上動いたらポジション縮小を検討", time:"ルール", core:false },
@@ -114,6 +115,7 @@ const SESSIONS = [
   ]},
   { id:"work", label:"ザラ場", time:"8:15 – 17:15", tasks:[
     { id:"jp1430", name:"日本株持ち株チェック＋新規スクリーニング", time:"14:30 固定 15分", core:true },
+    { id:"kuritore_day", name:"クリトレ ①NI225/TOPIX/MNQ/SP500の規律可能性判断 ②震源はどこか ③先導株スクリーニング ④ポジション量判断しルール決めてentry、ダメならexit", time:"", core:true },
     { id:"textbook", name:"📖 教科書 10分 or 1項目", time:"すきま", core:false, study:"book" },
     { id:"opvideo", name:"🎬 手術ビデオ or 手術（部分でもOK）", time:"すきま", core:false, study:"video" },
     { id:"hige", name:"ひげづら", time:"すきま", core:false },
@@ -244,6 +246,8 @@ const SESSIONS = [
     { id:"etc_84", name:"キジク", time:"", core:false },
     { id:"etc_85", name:"デモ　VXX/VXZ、HLS/DLS/HLS+", time:"", core:false },
     { id:"etc_86", name:"デモWebull SPYレバポ、IAU/TLTレバポ", time:"", core:false },
+    { id:"etc_87", name:"不動産ゼミ", time:"", core:false },
+    { id:"etc_88", name:"校長ゼミ壁打ち", time:"", core:false },
   ]},
 ];
 const ALL_TASKS = SESSIONS.flatMap(s => s.tasks);
