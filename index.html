@@ -60,7 +60,19 @@
   .gauge-text.done { color:#FFB020; font-weight:700; }
   .study-footer { display:flex; justify-content:space-between; font-size:11.5px; color:#9AA9C2; border-top:1px solid #1E2A40; padding-top:8px; }
 
+  .wake-card { background:#0E1626; border:1px solid #1E2A40; border-radius:14px; padding:12px 16px 14px; margin-bottom:16px; }
+  .wake-bed { font-size:11.5px; color:#9AA9C2; }
+  .wake-btns { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .wake-btn { position:relative; min-height:44px; background:#131C2E; border:1px solid #2A3A57; border-radius:8px; color:#9AA9C2; font-family:'IBM Plex Mono',monospace; font-size:15px; font-weight:700; cursor:pointer; }
+  .wake-btn.on { background:#FFB020; border-color:#FFB020; color:#0B1220; }
+  .wake-goal { display:block; font-family:'Hiragino Kaku Gothic ProN','Noto Sans JP',system-ui,sans-serif; font-size:9.5px; font-weight:400; line-height:1.1; }
+  .wake-note { font-size:11.5px; color:#9AA9C2; line-height:1.6; margin:10px 0; }
+  .short-btn { width:100%; min-height:44px; background:none; border:1px dashed #2A3A57; border-radius:8px; color:#9AA9C2; font-size:12.5px; cursor:pointer; }
+  .short-btn.on { border:1px solid #FFB020; color:#FFB020; }
+
   .session { margin-bottom:14px; }
+  .sub-head { font-size:11px; color:#7C8BA3; padding:8px 4px 6px; }
+  .block { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px; color:#7C8BA3; border-left:2px solid #2A3A57; padding:4px 12px; margin:2px 0 8px 4px; }
   .session-head { display:flex; align-items:baseline; gap:8px; padding:0 4px 6px; }
   .session-label { font-size:14px; font-weight:700; color:#FFB020; }
   .session-time { font-size:11px; color:#7C8BA3; }
@@ -73,7 +85,7 @@
   .task-name { font-size:13.5px; flex:1; line-height:1.4; }
   .row.on .task-name { color:#8FA08F; text-decoration:line-through; }
   .opt-tag { font-size:9.5px; color:#FFB020; border:1px solid #4A3A15; border-radius:4px; padding:1px 5px; margin-left:6px; }
-  .task-time { flex-shrink:0; font-size:10.5px; color:#7C8BA3; font-family:'IBM Plex Mono',monospace; }
+  .task-time { flex-shrink:0; max-width:40%; text-align:right; font-size:10.5px; color:#7C8BA3; font-family:'IBM Plex Mono',monospace; }
   .reset { display:block; margin:20px auto 0; background:none; border:1px solid #2A3A57; color:#7C8BA3; border-radius:8px; padding:8px 20px; font-size:12px; cursor:pointer; }
   .footer { font-size:11px; color:#5B6B85; text-align:center; margin-top:16px; line-height:1.6; }
 </style>
@@ -83,34 +95,42 @@
 <script>
 // ---- ルーティン定義 ----
 const SESSIONS = [
-  { id:"premarket", label:"寄り前", time:"4:20 – 7:30", tasks:[
-    { id:"wake", name:"起床", time:"4:20", core:true },
-    { id:"us_pos", name:"米株持ち株チェック", time:"4:20–4:40", core:true },
-    { id:"opt_pos", name:"オプション建玉チェック", time:"4:40–4:50", core:true },
-    { id:"us_screen", name:"米株新規エントリー探し", time:"4:50–5:00", core:true },
-    { id:"discord", name:"Discord確認 → 🤖 Claudeセッション開始・指示出し", time:"5:00–5:15", core:true },
-    { id:"marie", name:"まりーさん（合間にClaudeへ返答・調節）", time:"5:15–6:00", core:true },
-    { id:"marie_bc", name:"まりーBC", time:"", core:true },
-    { id:"marie_sc", name:"まりーSC", time:"", core:true },
-    { id:"london", name:"ミリアカロンドンルーティン", time:"6:00–6:15", core:true },
-    { id:"claude_am", name:"🤖 Claude仕上げ・最終調整・クローズ", time:"6:15–6:40", core:true },
-    { id:"news_chart", name:"ニュースとチャートメンタルズ", time:"20分", core:true },
-    { id:"pan_report", name:"PANモーニングレポート", time:"10分", core:true },
-    { id:"asakatsu_quiz", name:"朝活クイズ", time:"10分", core:true },
-    { id:"bunzemi_am", name:"分ゼミ朝のつぶやき", time:"", core:true },
-    { id:"yamaba_op", name:"yamaba ver14インジケーターでスプレッドOP選んで発注", time:"", core:true },
-    { id:"vol_check", name:"日経VI、VIX、PC ratio、日経PC ratio、債券を確認", time:"", core:true },
+  // slot:true の項目は、起床の5分後から 6:30 まで上から順に詰める（min = 分）。
+  // 入りきらない項目は、その日は自動でボーナスになる。flex は残り時間に合わせて15分単位で伸び縮み。
+  // 発注は、日経225オプションの夜間取引（レギュラーは5:55まで）と冬時間の米国市場（6:00まで）が閉まる前に置く。
+  // short = 短縮モード（寝坊・当直明け）の分数。short の無い slot 項目は短縮モードではボーナス。
+  { id:"premarket", label:"寄り前", time:"", tasks:[
+    { id:"wake", name:"起床", time:"", core:true },
+    { id:"opt_pos", name:"オプション建玉チェック", slot:true, min:10, short:5 },
+    { id:"vol_check", name:"日経VI、VIX、PC ratio、日経PC ratio、債券を確認", slot:true, min:10, short:5 },
+    { id:"yamaba_op", name:"yamaba ver14インジケーターでスプレッドOP選んで発注", slot:true, min:15 },
+    { id:"us_pos", name:"米株持ち株チェック", slot:true, min:20, short:10 },
+    { id:"discord", name:"Discord確認 → 🤖 Claudeセッション開始・指示出し", slot:true, min:15 },
+    { id:"marie", name:"まりーさん（合間にClaudeへ返答・調節）", slot:true, min:45, flex:true },
+    { block:true, name:"予備", time:"6:30–6:40" },
+    { id:"kids_am", name:"朝支度・子ども対応", time:"6:40–7:25", core:true },
+    { sub:true, name:"時間が余ったら" },
+    { id:"us_screen", name:"米株新規エントリー探し", time:"10分", core:false },
+    { id:"claude_am", name:"🤖 Claude仕上げ・最終調整・クローズ", time:"予備の時間で", core:false },
+    { id:"london", name:"ミリアカロンドンルーティン", time:"15分", core:false },
+    { id:"marie_sc", name:"まりーSC", time:"まりーさんの時間内", core:false },
+    { id:"marie_bc", name:"まりーBC", time:"まりーさんの時間内", core:false },
+    { sub:true, name:"縮小・撤退・買いのルール" },
     { id:"rule_1000", name:"⚠️ 日経が一日1000円以上動いたらポジション縮小を検討", time:"ルール", core:false },
     { id:"rule_exit_event", name:"⚠️ 地政学リスク、月末月初、MSQなら撤退", time:"ルール", core:false },
     { id:"rule_baa_aaa", name:"⚠️ BAA債とAAA債の差が3%以上で撤退", time:"ルール", core:false },
     { id:"rule_full_exit", name:"⚠️ 日経で陰線2本、1日1000円以上下げたら全撤退", time:"ルール", core:false },
     { id:"rule_crash_buy", name:"⚠️ PC ratio 1.0以上（1.2でさらに追加）、VIX 40以上（できれば60）で暴落時は3分の1ずつ買う", time:"ルール", core:false },
     { id:"rule_tsumitate", name:"⚠️ 日経平均投資信託（eMAXIS Slim）日経高値から-10%で毎日積立開始、-20%でスポット買い。植田ショックは日経VI40", time:"ルール", core:false },
-    { id:"kids_am", name:"朝支度・子ども対応", time:"6:40–7:25", core:true },
   ]},
   { id:"am_commute", label:"往路", time:"7:30 – 8:15", tasks:[
-    { id:"miriaca_am", name:"ミリアカ朝の会", time:"通勤中 15分", core:true },
-    { id:"morsat", name:"モーサテ要点（倍速）", time:"電車内", core:true },
+    { id:"miriaca_am", name:"ミリアカ朝の会", time:"通勤中 15分", min:15, core:true },
+    { id:"morsat", name:"モーサテ要点（倍速）", time:"電車内 15分", min:15, core:true },
+    { id:"pan_report", name:"PANモーニングレポート", time:"10分", min:10, core:true },
+    { sub:true, name:"時間が余ったら" },
+    { id:"bunzemi_am", name:"分ゼミ朝のつぶやき", time:"", core:false },
+    { id:"asakatsu_quiz", name:"朝活クイズ", time:"10分", core:false },
+    { id:"news_chart", name:"ニュースとチャートメンタルズ", time:"20分", core:false },
     { id:"rote_am", name:"ローテ1本（とも / PAN / オプラボ）", time:"徒歩", core:false },
   ]},
   { id:"work", label:"ザラ場", time:"8:15 – 17:15", tasks:[
@@ -122,28 +142,33 @@ const SESSIONS = [
     { id:"note", name:"note", time:"日中 10分", core:true },
   ]},
   { id:"pm_commute", label:"復路", time:"17:15 – 18:15", tasks:[
-    { id:"kuritore", name:"クリトレ", time:"約10分", core:true },
-    { id:"nikkei_cnbc", name:"日経CNBC", time:"約10分", core:true },
-    { id:"shindo", name:"神藤YouTube", time:"約10分", core:true },
-    { id:"kabulab", name:"かぶラボ", time:"約10分", core:true },
-    { id:"pickup", name:"保育園お迎え", time:"〜18:15", core:true },
+    { id:"ispeed_jp_us", name:"iSPEED日本、米国株チェック", time:"5分", min:5, core:true },
+    { id:"ispeed_futures", name:"iSPEED先物チェック", time:"5分", min:5, core:true },
+    { id:"saxo_check", name:"saxoチェック", time:"5分", min:5, core:true },
+    { id:"tech_check", name:"テクニカルチェック", time:"10分", min:10, core:true },
+    { id:"n225_op_report", name:"日経225OPレポート", time:"5分", min:5, core:true },
+    { id:"op_report", name:"OPレポート", time:"5分", min:5, core:true },
+    { id:"pickup", name:"保育園お迎え", time:"18:00–18:15", core:true },
+    { sub:true, name:"時間が余ったら" },
+    { id:"kuritore", name:"クリトレ", time:"約10分", core:false },
+    { id:"discord_all", name:"Discord全てチェック", time:"すきま", core:false },
   ]},
-  { id:"night", label:"ナイトセッション", time:"18:00 – 22:15", tasks:[
-    { id:"nobu", name:"NOBU（ながら視聴OK）", time:"18:00–", core:true },
-    { id:"weather", name:"天気予報", time:"18:30–", core:false },
+  { id:"night", label:"ナイトセッション", time:"18:15 – 22:00", tasks:[
+    { block:true, name:"夕食・お風呂・子どもの時間", time:"18:15–20:00" },
+    { id:"nobu", name:"NOBU（ながら視聴OK）", time:"18:15–", core:true },
     { id:"bunzemi", name:"分ゼミ", time:"18:45–", core:true },
-    { id:"moriya", name:"守屋ゼミ", time:"30分", core:true },
     { id:"sleep_kids", name:"寝かしつけ完了", time:"20:00–20:30", core:true },
     { id:"lap", name:"ラパロトレーニング（🍺前・素面で）", time:"20:30–21:00", core:true },
-    { id:"milli", name:"ミリアカトレーニング 30分", time:"21:00–21:30", core:true },
-    { id:"tech_check", name:"テクニカルチェック", time:"10分", core:true },
-    { id:"n225_op_report", name:"日経225OPレポート", time:"", core:true },
-    { id:"op_report", name:"OPレポート", time:"", core:true },
-    { id:"discord_all", name:"Discord全てチェック", time:"", core:true },
-    { id:"saxo_check", name:"saxoチェック", time:"", core:true },
-    { id:"ispeed_futures", name:"iSPEED先物チェック", time:"", core:true },
-    { id:"ispeed_jp_us", name:"iSPEED日本、米国株チェック", time:"", core:true },
-    { id:"bed", name:"22:15 大引け（絶対就寝）", time:"〜22:15", core:true },
+    { block:true, name:"家事・明日の準備", time:"21:00–21:40" },
+    { id:"nikkei_cnbc", name:"日経CNBC", time:"家事しながら 10分", min:10, core:true },
+    { id:"shindo", name:"神藤YouTube", time:"家事しながら 10分", min:10, core:true },
+    { id:"kabulab", name:"かぶラボ", time:"家事しながら 10分", min:10, core:true },
+    { block:true, name:"画面を閉じて寝る支度", time:"21:40–22:00" },
+    { id:"bed", name:"22:00 大引け（絶対就寝）", time:"22:00", core:true },
+    { sub:true, name:"余力のある日だけ" },
+    { id:"milli", name:"ミリアカトレーニング 30分", time:"30分", core:false },
+    { id:"moriya", name:"守屋ゼミ", time:"30分", core:false },
+    { id:"weather", name:"天気予報", time:"18:30–", core:false },
   ]},
   { id:"screening", label:"スクリーニング", time:"", tasks:[
     { id:"scr_moomoo", name:"moomooスクリーナー", time:"", core:false },
@@ -250,8 +275,35 @@ const SESSIONS = [
     { id:"etc_88", name:"校長ゼミ壁打ち", time:"", core:false },
   ]},
 ];
-const ALL_TASKS = SESSIONS.flatMap(s => s.tasks);
-const CORE_IDS = ALL_TASKS.filter(t => t.core).map(t => t.id);
+// ---- 起床時刻から朝の時間割を組む ----
+const WAKE_OPTIONS = ["5:15", "5:00", "4:45", "4:30"];
+const WAKE_GOAL = "4:30";
+const BED_TIME = "22:00";
+const WAKE_LEAD = 5;          // 起きてから始めるまで（分）
+const MORNING_END = "6:30";   // 朝の作業の終わり。6:40 まで予備
+const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const toTime = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+const isShort = () => meta.shortDate === todayStr();
+
+function planMorning(tasks, wake, short) {
+  const end = toMin(MORNING_END);
+  let cur = toMin(wake) + WAKE_LEAD;
+  return tasks.map(t => {
+    if (t.id === "wake") return { ...t, time: short ? "短縮" : wake };
+    if (!t.slot) return t;
+    if (short) return t.short ? { ...t, core:true, time:`${t.short}分` } : { ...t, core:false, time:`${t.min}分` };
+    const m = t.flex ? Math.min(t.min, Math.floor((end - cur) / 15) * 15) : t.min;
+    if (m <= 0 || cur + m > end) return { ...t, core:false, time:`${t.min}分` };
+    const from = cur; cur += m;
+    return { ...t, core:true, time:`${toTime(from)}–${toTime(cur)}` };
+  });
+}
+function rowsOf(s) { return s.id === "premarket" ? planMorning(s.tasks, meta.wake, isShort()) : s.tasks; }
+function timeOf(s) { return s.id === "premarket" ? (isShort() ? "短縮モード – 7:30" : `${meta.wake} – 7:30`) : s.time; }
+function allTasks() { return SESSIONS.flatMap(rowsOf).filter(t => t.id); }
+function coreIds() { return allTasks().filter(t => t.core).map(t => t.id); }
+function corePct() { const ids = coreIds(); return Math.round(ids.filter(i => checks[i]).length / ids.length * 100); }
+
 const STORAGE_KEY = "routine-board-v1";
 const GOAL_PCT = 80;
 const WEEKLY_GOAL = 3;
@@ -273,7 +325,7 @@ const weekStr = () => { const d = new Date(); const day = (d.getDay()+6)%7; cons
 
 // ---- 状態 ----
 let checks = {};
-let meta = { streak:0, lastGoalDate:null, best:0, study:{ week:weekStr(), book:0, video:0, lifeBook:0, lifeVideo:0 } };
+let meta = { wake:WAKE_OPTIONS[0], shortDate:null, streak:0, lastGoalDate:null, best:0, study:{ week:weekStr(), book:0, video:0, lifeBook:0, lifeVideo:0 } };
 
 function load() {
   try {
@@ -283,6 +335,7 @@ function load() {
     if (saved.date === todayStr()) checks = saved.checks || {};
     if (saved.meta) {
       meta = { ...meta, ...saved.meta };
+      if (!WAKE_OPTIONS.includes(meta.wake)) meta.wake = WAKE_OPTIONS[0];
       meta.study = { week:weekStr(), book:0, video:0, lifeBook:0, lifeVideo:0, ...(saved.meta.study||{}) };
       if (meta.study.week !== weekStr()) { meta.study.week = weekStr(); meta.study.book = 0; meta.study.video = 0; }
     }
@@ -294,7 +347,7 @@ function save() {
 }
 
 function toggle(id) {
-  const task = ALL_TASKS.find(t => t.id === id);
+  const task = allTasks().find(t => t.id === id);
   const turningOn = !checks[id];
   if (task && task.study) {
     const s = meta.study, d = turningOn ? 1 : -1;
@@ -302,17 +355,24 @@ function toggle(id) {
     else { s.video = Math.max(0, s.video + d); s.lifeVideo = Math.max(0, s.lifeVideo + d); }
   }
   checks[id] = !checks[id];
-  // 連騰判定
-  const coreDone = CORE_IDS.filter(i => checks[i]).length;
-  const pct = Math.round(coreDone / CORE_IDS.length * 100);
+  const pct = updateStreak();
+  save();
+  render(task && task.study && turningOn ? "study" : (pct >= GOAL_PCT ? "goal" : null));
+}
+
+// 連騰判定
+function updateStreak() {
+  const pct = corePct();
   if (pct >= GOAL_PCT && meta.lastGoalDate !== todayStr()) {
     meta.streak = (meta.lastGoalDate === yesterdayStr()) ? meta.streak + 1 : 1;
     meta.lastGoalDate = todayStr();
     meta.best = Math.max(meta.best || 0, meta.streak);
   }
-  save();
-  render(task && task.study && turningOn ? "study" : (pct >= GOAL_PCT ? "goal" : null));
+  return pct;
 }
+
+function setWake(w) { meta.wake = w; meta.shortDate = null; updateStreak(); save(); render(); }
+function toggleShort() { meta.shortDate = isShort() ? null : todayStr(); updateStreak(); save(); render(); }
 
 function resetToday() {
   if (confirm("今日のチェックをリセットしますか？")) { checks = {}; save(); render(); }
@@ -327,16 +387,31 @@ function gaugeHTML(label, count) {
   return `<div class="gauge"><div class="gauge-label">${label}</div><div class="gauge-dots">${dots}<span class="gauge-text${done ? " done" : ""}">${done ? "週間ノルマ達成！" : `週${count}/${WEEKLY_GOAL}`}</span></div></div>`;
 }
 
+function wakeHTML() {
+  const short = isShort();
+  const bed = 24 * 60 - toMin(BED_TIME) + toMin(meta.wake);
+  const btns = WAKE_OPTIONS.map(w => `<button class="wake-btn${w === meta.wake ? " on" : ""}" data-wake="${w}" aria-pressed="${w === meta.wake}">${w}${w === WAKE_GOAL ? `<span class="wake-goal">目標</span>` : ""}</button>`).join("");
+  const morning = planMorning(SESSIONS[0].tasks, meta.wake, false).find(t => t.id === "marie");
+  const next = WAKE_OPTIONS[WAKE_OPTIONS.indexOf(meta.wake) + 1];
+  return `<div class="wake-card">
+    <div class="study-head"><span class="study-title">⏰ 起床の設定</span><span class="wake-bed">${BED_TIME}就寝から ${Math.floor(bed / 60)}時間${bed % 60 ? `${bed % 60}分` : ""}</span></div>
+    <div class="wake-btns">${btns}</div>
+    <div class="wake-note">${morning.core ? `まりーさんの時間：${morning.time}` : "まりーさんは「時間が余ったら」に回ります"}<br>${next ? `5日以上起きられて、日中に強い眠気がなければ ${next} へ` : "眠気が続くときは、無理せず前の時刻へ戻しましょう"}</div>
+    <button class="short-btn${short ? " on" : ""}" id="short-btn" aria-pressed="${short}">${short ? "✓ 今日は短縮モード（押すと戻ります）" : "寝坊・当直明け：今日だけ短縮"}</button>
+  </div>`;
+}
+
 function render(flash) {
-  const coreDone = CORE_IDS.filter(i => checks[i]).length;
-  const pct = Math.round(coreDone / CORE_IDS.length * 100);
-  const bonusDone = ALL_TASKS.filter(t => !t.core && checks[t.id]).length;
-  const beerOn = !!checks["milli"];
+  const tasks = allTasks(), core = coreIds();
+  const coreDone = core.filter(i => checks[i]).length;
+  const pct = corePct();
+  const bonusDone = tasks.filter(t => !t.core && checks[t.id]).length;
+  const beerOn = !!checks["lap"];
   const goalHit = pct >= GOAL_PCT;
   const lifeTotal = (meta.study.lifeBook || 0) + (meta.study.lifeVideo || 0);
   const rank = rankOf(lifeTotal);
   const next = nextRank(lifeTotal);
-  const remain = Math.max(0, Math.ceil(GOAL_PCT / 100 * CORE_IDS.length) - coreDone);
+  const remain = Math.max(0, Math.ceil(GOAL_PCT / 100 * core.length) - coreDone);
 
   let html = `
   <header class="board">
@@ -345,7 +420,7 @@ function render(flash) {
       <div>
         <div class="pct-label">本日の達成率</div>
         <div class="led pct-value${flash === "goal" ? " pulse" : ""}"><span class="small">${pct > 0 ? "▲" : "―"}</span>${pct}<span class="small">%</span></div>
-        <div class="sub-row">コア ${coreDone}/${CORE_IDS.length} 約定${bonusDone > 0 ? `<span class="bonus">＋ボーナス${bonusDone}</span>` : ""}</div>
+        <div class="sub-row">コア ${coreDone}/${core.length} 約定${bonusDone > 0 ? `<span class="bonus">＋ボーナス${bonusDone}</span>` : ""}</div>
       </div>
       <div class="streak-box">
         <div class="streak-label">連騰記録</div>
@@ -361,7 +436,7 @@ function render(flash) {
     <span class="beer-icon">${beerOn ? "🍺" : "🔒"}</span>
     <div>
       <div class="beer-title">${beerOn ? "ビール権利確定！" : "ビール権利：未確定"}</div>
-      <div class="beer-sub">${beerOn ? "21:30〜 本日の全ノルマ完了。ゆっくりどうぞ" : "「ミリアカトレーニング」の約定で解禁されます"}</div>
+      <div class="beer-sub">${beerOn ? "ラパロ完了。寝る直前は避けて、22:00には床へ" : "「ラパロトレーニング」の約定で解禁されます"}</div>
     </div>
   </div>
 
@@ -374,14 +449,19 @@ function render(flash) {
     </div>
   </div>`;
 
+  html += wakeHTML();
+
   for (const s of SESSIONS) {
-    const done = s.tasks.filter(t => checks[t.id]).length;
-    html += `<section class="session"><div class="session-head"><span class="session-label">${s.label}</span><span class="session-time">${s.time}</span><span class="session-count">${done}/${s.tasks.length}</span></div>`;
-    for (const t of s.tasks) {
+    const rows = rowsOf(s), items = rows.filter(t => t.id);
+    const done = items.filter(t => checks[t.id]).length;
+    html += `<section class="session"><div class="session-head"><span class="session-label">${s.label}</span><span class="session-time">${timeOf(s)}</span><span class="session-count">${done}/${items.length}</span></div>`;
+    for (const t of rows) {
+      if (t.sub) { html += `<div class="sub-head">${esc(t.name)}</div>`; continue; }
+      if (t.block) { html += `<div class="block"><span>${esc(t.name)}</span><span class="task-time">${esc(t.time)}</span></div>`; continue; }
       const on = !!checks[t.id];
       html += `<button class="row${on ? " on" : ""}" data-id="${t.id}">
         <span class="check">${on ? "約定" : "指値"}</span>
-        <span class="task-name">${esc(t.name)}${!t.core ? `<span class="opt-tag">ボーナス</span>` : ""}</span>
+        <span class="task-name">${esc(t.name)}${!t.core && t.time !== "ルール" ? `<span class="opt-tag">ボーナス</span>` : ""}</span>
         <span class="task-time">${esc(t.time)}</span>
       </button>`;
     }
@@ -393,6 +473,8 @@ function render(flash) {
 
   document.getElementById("app").innerHTML = html;
   document.querySelectorAll(".row").forEach(el => el.addEventListener("click", () => toggle(el.dataset.id)));
+  document.querySelectorAll(".wake-btn").forEach(el => el.addEventListener("click", () => setWake(el.dataset.wake)));
+  document.getElementById("short-btn").addEventListener("click", toggleShort);
   document.getElementById("reset-btn").addEventListener("click", resetToday);
 }
 
